@@ -31,6 +31,8 @@ class SourceOut(BaseModel):
     document_name: Optional[str] = None
     table_name: Optional[str] = None
     verification: Optional[str] = None
+    # The [n] marker the answer uses for this excerpt, so the UI can link a citation to it.
+    citation: Optional[int] = None
 
 
 class ChatRequest(BaseModel):

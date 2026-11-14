@@ -101,10 +101,11 @@ type StreamEvent =
  */
 export async function streamChatMessage(
   params: { question: string; documentId: string; documentIds?: string[]; conversationId?: string },
-  handlers: { onMeta?: (conversationId: string) => void; onDelta?: (text: string) => void } = {},
+  handlers: { onMeta?: (conversationId: string) => void; onDelta?: (text: string) => void; signal?: AbortSignal } = {},
 ): Promise<ChatResponse> {
   const res = await fetch(`${API_URL}/chat/stream`, {
     method: "POST",
+    signal: handlers.signal,
     headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(await authHeaders()) },
     body: JSON.stringify({
       document_id: params.documentId,

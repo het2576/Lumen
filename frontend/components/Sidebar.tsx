@@ -1,82 +1,165 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
+import { Check, PanelLeftClose, PanelLeftOpen, Plus, Search, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ApiError, deleteDocument } from "@/lib/api";
+import { displayName, KIND_LABEL, sourceKind } from "@/lib/sources";
+import type { ThemeChoice } from "@/lib/theme";
 import type { Document } from "@/lib/types";
-import UploadZone from "./UploadZone";
+import AccountMenu from "./AccountMenu";
+import KindIcon from "./KindIcon";
+import Tip from "./Tip";
+import { LumenMark } from "./icons";
 
-interface Props { documents: Document[]; selectedId: string | null; activeIds: string[]; onSelect: (document: Document) => void; onToggleActive: (document: Document) => void; onUploaded: (document: Document) => void; onDeleted: (documentId: string) => void; loading: boolean; open: boolean; collapsed: boolean; onToggleCollapse: () => void; userEmail: string | null; onSignOut: () => void; }
+interface Props {
+  documents: Document[];
+  activeIds: string[];
+  onSelect: (document: Document) => void;
+  onToggleActive: (document: Document) => void;
+  onDeleted: (documentId: string) => void;
+  onAddSource: () => void;
+  onOpenPalette: () => void;
+  loading: boolean;
+  open: boolean;
+  onClose: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  userEmail: string | null;
+  onSignOut: () => void;
+  theme: ThemeChoice;
+  setTheme: (theme: ThemeChoice) => void;
+}
 
-function DocumentGlyph() { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>; }
-function TrashGlyph() { return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M10 11v6M14 11v6"/></svg>; }
+function meta(document: Document): string {
+  const kind = sourceKind(document.filename);
+  if (document.status === "processing") return "Preparing for questions…";
+  if (document.status === "failed") return "Couldn't be read";
+  if (kind === "csv" || kind === "xlsx") return `Spreadsheet · ${KIND_LABEL[kind]}`;
+  if (kind === "pdf") return document.page_count ? `${document.page_count} ${document.page_count === 1 ? "page" : "pages"}` : "PDF";
+  return kind === "video" ? "YouTube transcript" : "Web page";
+}
 
-export default function Sidebar({ documents, selectedId, activeIds, onSelect, onToggleActive, onUploaded, onDeleted, loading, open, collapsed, onToggleCollapse, userEmail, onSignOut }: Props) {
+export default function Sidebar(props: Props) {
+  const { documents, activeIds, onSelect, onToggleActive, onDeleted, onAddSource, onOpenPalette, loading, open, onClose, collapsed, onToggleCollapse, userEmail, onSignOut, theme, setTheme } = props;
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   async function handleDelete(document: Document) {
     setDeletingId(document.id);
-    setDeleteError(null);
     try {
       await deleteDocument(document.id);
       onDeleted(document.id);
       setPendingDeleteId(null);
+      toast(`Deleted ${displayName(document.filename)}`);
     } catch (cause) {
-      setDeleteError(cause instanceof ApiError ? cause.message : "Couldn't delete this source.");
+      toast.error("Couldn't delete that source", { description: cause instanceof ApiError ? cause.message : "Try again in a moment." });
     } finally {
       setDeletingId(null);
     }
   }
 
-  return <aside className={`sidebar ${open ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`} aria-label="Document library">
-    <div className="brand"><span className="brand-mark" aria-hidden="true"/><span className="brand-name">Lumen</span><span className="brand-tag">READER</span><button className="sidebar-collapse" onClick={onToggleCollapse} aria-label={collapsed ? "Expand document library" : "Collapse document library"} title={collapsed ? "Expand library" : "Collapse library"}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d={collapsed ? "M9 18l6-6-6-6" : "M15 18l-6-6 6-6"}/></svg></button></div>
-    <div className="sidebar-section"><span className="section-label">Bring in a source</span><UploadZone onUploaded={onUploaded} /></div>
-    <div className="library">
-      <div className="library-header"><span className="section-label" style={{ margin: 0 }}>Your library</span>{!loading && <span className="library-count">{documents.length}</span>}</div>
-      {loading && <p className="empty-library">Opening your library…</p>}
-      {!loading && documents.length === 0 && <p className="empty-library">Your first source will live here. Add a PDF, CSV, or XLSX to begin.</p>}
-      <ul className="document-list">{documents.map((document) => {
-        const isPendingDelete = pendingDeleteId === document.id;
-        const isDeleting = deletingId === document.id;
-        return <li key={document.id}>
-          {isPendingDelete ? (
-            <div className="document-confirm">
-              <span>Delete “{document.filename}”?</span>
-              <div className="document-confirm-actions">
-                <button className="document-confirm-cancel" disabled={isDeleting} onClick={() => { setPendingDeleteId(null); setDeleteError(null); }}>Cancel</button>
-                <button className="document-confirm-delete" disabled={isDeleting} onClick={() => handleDelete(document)}>{isDeleting ? "Deleting…" : "Delete"}</button>
-              </div>
-            </div>
-          ) : (
-            <div className={`document-row ${selectedId === document.id ? "is-selected" : ""}`}>
-              <button onClick={() => document.status === "ready" && onSelect(document)} disabled={document.status !== "ready"} className="document-button">
-                <span className="document-icon"><DocumentGlyph/></span>
-                <span className="document-copy">
-                  <span className="document-name">{document.filename}</span>
-                  <span className="document-meta">{document.status === "ready" ? `${document.page_count ?? "–"} pages · ready` : document.status}</span>
-                </span>
-                <span className={`status-dot ${document.status}`} aria-label={document.status}/>
+  const inChat = documents.filter((document) => activeIds.includes(document.id));
+  const rest = documents.filter((document) => !activeIds.includes(document.id));
+
+  function row(document: Document) {
+    const active = activeIds.includes(document.id);
+    const ready = document.status === "ready";
+    const name = displayName(document.filename);
+    if (pendingDeleteId === document.id) {
+      return (
+        <motion.li layout key={document.id} className="doc-confirm" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+          <p>Delete <strong>{name}</strong>? Its conversations are deleted too.</p>
+          <div>
+            <button className="text-button" disabled={deletingId === document.id} onClick={() => setPendingDeleteId(null)}>Keep</button>
+            <button className="danger-button" disabled={deletingId === document.id} onClick={() => handleDelete(document)}>{deletingId === document.id ? "Deleting…" : "Delete"}</button>
+          </div>
+        </motion.li>
+      );
+    }
+    return (
+      <motion.li layout="position" key={document.id} className={`doc ${active ? "is-active" : ""} is-${document.status}`} transition={{ type: "spring", stiffness: 500, damping: 40 }}>
+        <button className="doc-main" onClick={() => ready && onSelect(document)} disabled={!ready} title={document.status === "failed" ? document.error_message ?? "This source couldn't be read." : ready ? `Ask about ${name} only` : name}>
+          <KindIcon filename={document.filename} />
+          <span className="doc-copy">
+            <span className="doc-name">{name}</span>
+            <span className="doc-meta">{meta(document)}</span>
+            {document.status === "processing" && <span className="doc-progress" aria-hidden="true"><i /></span>}
+            {document.status === "failed" && document.error_message && <span className="doc-reason">{document.error_message}</span>}
+          </span>
+        </button>
+        <div className="doc-actions">
+          {ready && (
+            <Tip label={active ? "Remove from this chat" : "Include in this chat"} side="right">
+              <button className={`doc-check ${active ? "is-on" : ""}`} role="checkbox" aria-checked={active} onClick={() => onToggleActive(document)} aria-label={`${active ? "Remove" : "Include"} ${name}`}>
+                {active ? <Check size={13} strokeWidth={2.6} /> : <Plus size={14} />}
               </button>
-              {document.status === "ready" && <button className={`document-session ${activeIds.includes(document.id) ? "is-active" : ""}`} aria-label={`${activeIds.includes(document.id) ? "Remove" : "Add"} ${document.filename} ${activeIds.includes(document.id) ? "from" : "to"} active sources`} title={activeIds.includes(document.id) ? "Remove from active sources" : "Add to active sources"} onClick={() => onToggleActive(document)}>{activeIds.includes(document.id) ? "−" : "+"}</button>}
-              <button className="document-delete" aria-label={`Delete ${document.filename}`} title="Delete source" onClick={() => { setPendingDeleteId(document.id); setDeleteError(null); }}>
-                <TrashGlyph/>
-              </button>
-            </div>
+            </Tip>
           )}
-          {isPendingDelete && deleteError && <p className="document-delete-error">{deleteError}</p>}
-        </li>;
-      })}</ul>
-    </div>
-    <div className="sidebar-footer">
-      {userEmail && (
-        <div className="user-chip">
-          <span className="user-avatar">{userEmail.slice(0, 1)}</span>
-          <span className="user-email">{userEmail}</span>
-          <button className="sign-out-button" onClick={onSignOut}>Sign out</button>
+          <Tip label="Delete source" side="right">
+            <button className="doc-delete" onClick={() => setPendingDeleteId(document.id)} aria-label={`Delete ${name}`}><Trash2 size={14} /></button>
+          </Tip>
         </div>
+      </motion.li>
+    );
+  }
+
+  return (
+    <aside className={`sidebar ${open ? "is-open" : ""} ${collapsed ? "is-collapsed" : ""}`} aria-label="Library">
+      <div className="sidebar-head">
+        <span className="brand"><LumenMark size={24} /><span className="brand-name">Lumen</span></span>
+        <Tip label={collapsed ? "Expand library" : "Collapse library"} side="right">
+          <button className="icon-button collapse-button" onClick={onToggleCollapse} aria-label={collapsed ? "Expand library" : "Collapse library"}>
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </Tip>
+        <button className="icon-button close-button" onClick={onClose} aria-label="Close library"><X size={18} /></button>
+      </div>
+
+      {collapsed ? (
+        <div className="rail">
+          <Tip label="Add a source" side="right"><button className="icon-button rail-add" onClick={onAddSource} aria-label="Add a source"><Plus size={17} /></button></Tip>
+          <Tip label="Search  ⌘K" side="right"><button className="icon-button" onClick={onOpenPalette} aria-label="Search"><Search size={16} /></button></Tip>
+          <span className="rail-sep" />
+          {inChat.map((document) => <Tip key={document.id} label={displayName(document.filename)} side="right"><span><KindIcon filename={document.filename} size="sm" /></span></Tip>)}
+          <div className="rail-foot"><AccountMenu compact email={userEmail} theme={theme} setTheme={setTheme} onSignOut={onSignOut} /></div>
+        </div>
+      ) : (
+        <>
+          <div className="sidebar-actions">
+            <button className="primary-button add-button" onClick={onAddSource}><Plus size={16} strokeWidth={2.2} />Add source</button>
+            <button className="search-button" onClick={onOpenPalette}><Search size={15} /><span>Search</span><kbd>⌘K</kbd></button>
+          </div>
+
+          <div className="sidebar-body">
+            {loading && <div className="library-skeleton" aria-label="Loading your library"><i /><i /><i /><i /></div>}
+            {!loading && documents.length === 0 && (
+              <div className="library-empty">
+                <p>Your library is empty.</p>
+                <span>Add a PDF, spreadsheet or link, or drop files anywhere on this page.</span>
+              </div>
+            )}
+
+            {inChat.length > 0 && (
+              <section aria-labelledby="in-chat-heading">
+                <h2 className="group-heading" id="in-chat-heading"><span className="live-dot" aria-hidden="true" />In this chat<span className="count">{inChat.length}</span></h2>
+                <ul className="doc-list"><AnimatePresence initial={false}>{inChat.map(row)}</AnimatePresence></ul>
+              </section>
+            )}
+            {rest.length > 0 && (
+              <section aria-labelledby="library-heading">
+                <h2 className="group-heading" id="library-heading">Library<span className="count">{rest.length}</span></h2>
+                <ul className="doc-list"><AnimatePresence initial={false}>{rest.map(row)}</AnimatePresence></ul>
+              </section>
+            )}
+          </div>
+
+          <footer className="sidebar-foot">
+            <AccountMenu email={userEmail} theme={theme} setTheme={setTheme} onSignOut={onSignOut} />
+          </footer>
+        </>
       )}
-      <span className="privacy-note"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Your source stays in context</span>
-    </div>
-  </aside>;
+    </aside>
+  );
 }

@@ -206,7 +206,9 @@ def _answer(turn: _Turn, trace: tracing.Trace) -> Iterator[dict]:
     result = finalize_answer("".join(pieces), chunks)
 
     chunk_by_id = {chunk["chunk_id"]: chunk for chunk in chunks}
-    sources = [SourceOut(chunk_id=chunk_id, text=chunk_by_id[chunk_id]["text"], page_number=chunk_by_id[chunk_id].get("page_number"), similarity_score=chunk_by_id[chunk_id]["similarity_score"], document_id=chunk_by_id[chunk_id]["document_id"], document_name=chunk_by_id[chunk_id]["document_name"], verification="text") for chunk_id in result["cited_chunk_ids"] if chunk_id in chunk_by_id]
+    # The prompt numbers chunks from 1 in this order, so [n] in the answer is chunk n.
+    citation_by_id = {chunk["chunk_id"]: index + 1 for index, chunk in enumerate(chunks)}
+    sources = [SourceOut(chunk_id=chunk_id, text=chunk_by_id[chunk_id]["text"], page_number=chunk_by_id[chunk_id].get("page_number"), similarity_score=chunk_by_id[chunk_id]["similarity_score"], document_id=chunk_by_id[chunk_id]["document_id"], document_name=chunk_by_id[chunk_id]["document_name"], verification="text", citation=citation_by_id[chunk_id]) for chunk_id in result["cited_chunk_ids"] if chunk_id in chunk_by_id]
     # A chart drawn from prose is flagged for the reader to verify, unlike table-computed charts.
     verification = "inferred" if "```chart" in result["answer"] else "text"
     response = ChatResponseOut(conversation_id=turn.conversation_id, answer=result["answer"], sources=sources, verification=verification)

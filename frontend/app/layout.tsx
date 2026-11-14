@@ -1,32 +1,36 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Literata, Schibsted_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
 import { AuthProvider } from "@/lib/AuthProvider";
+import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
-  variable: "--font-geist-sans",
-  weight: "100 900",
-});
-const geistMono = localFont({
-  src: "./fonts/GeistMonoVF.woff",
-  variable: "--font-geist-mono",
-  weight: "100 900",
-});
+// Literata was drawn for long-form reading on screens: answers are read, not skimmed.
+const literata = Literata({ subsets: ["latin"], axes: ["opsz"], variable: "--font-reading-face", style: ["normal", "italic"], display: "swap" });
+// A compact grotesk for the controls, so the interface stays quiet beside the reading text.
+const grotesk = Schibsted_Grotesk({ subsets: ["latin"], variable: "--font-ui-face", display: "swap" });
+// Tabular figures for page numbers, match scores and verified values.
+const mono = localFont({ src: "./fonts/GeistMonoVF.woff", variable: "--font-data-face", weight: "100 900" });
 
 export const metadata: Metadata = {
-  title: "Lumen — Read beyond the surface",
-  description: "A focused, source-grounded workspace for document conversations.",
+  title: "Lumen",
+  description: "Ask questions about your documents and check every answer against the page it came from.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#eef1f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#08090b" },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable}`}>
+    <html lang="en" className={`${literata.variable} ${grotesk.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body>
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

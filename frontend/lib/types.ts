@@ -19,6 +19,8 @@ export interface Source {
   document_name?: string | null;
   table_name?: string | null;
   verification?: "verified" | "inferred" | "text" | null;
+  /** The [n] marker the answer uses for this excerpt. */
+  citation?: number | null;
 }
 
 export interface ChartDataPoint { label: string; value: number; formattedValue?: string; }
@@ -34,6 +36,8 @@ export interface ChatMessage {
   pending?: boolean;
   /** Text is arriving; sources and actions appear when it finishes. */
   streaming?: boolean;
+  /** The reader stopped the answer part-way. */
+  stopped?: boolean;
   error?: boolean;
   created_at?: string;
 }
