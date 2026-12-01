@@ -29,8 +29,11 @@ export function isTabular(document: Document): boolean {
   return kind === "csv" || kind === "xlsx";
 }
 
+const UUID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function sourceLocation(source: Source): string {
-  if (source.table_name) return source.table_name;
+  // CSVs ingested through the job queue were named after their temporary file (a document id).
+  if (source.table_name) return UUID_NAME.test(source.table_name) ? "Table" : source.table_name;
   if (source.page_number != null) return `p. ${source.page_number}`;
   return "Excerpt";
 }

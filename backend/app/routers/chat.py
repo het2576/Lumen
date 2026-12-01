@@ -25,7 +25,7 @@ from app.config import FULL_CONTEXT_MAX_CHUNKS, TOP_K
 from app.models.schemas import ChatRequest, ChatResponseOut, ConversationHistoryOut, ConversationMessageOut, SourceOut
 from app.services.generation import finalize_answer, stream_answer
 from app.services.retrieval import embed_query, hybrid_search, semantic_search
-from app.services.spreadsheet import execute_structured_query, is_tabular_question
+from app.services.spreadsheet import execute_structured_query, is_tabular_question, names_table_cell
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +173,7 @@ def _persist(turn: _Turn, answer: str, cited_chunk_ids: list[str], avg_similarit
 
 
 def _answer(turn: _Turn, trace: tracing.Trace) -> Iterator[dict]:
-    if turn.tables and is_tabular_question(turn.question):
+    if turn.tables and (is_tabular_question(turn.question) or names_table_cell(turn.question, turn.tables)):
         with trace.span("structured_query") as span:
             try:
                 structured = execute_structured_query(turn.question, turn.tables, span)

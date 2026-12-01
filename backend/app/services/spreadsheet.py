@@ -20,6 +20,9 @@ _TABULAR_KEYWORDS = {
     "median", "variance", "percent", "percentage", "rows where", "filter", "greater than", "less than",
     "highest", "lowest", "column", "sheet", "table", "spreadsheet", "csv", "xlsx", "chart", "trend",
     "compare", "difference", "increase", "decrease",
+    # Threshold and combination phrasings ("more than 50", "17 or more", "combined revenue").
+    "more than", "fewer than", "at least", "at most", "or more", "or fewer", "or less", "above", "below",
+    "exceed", "exceeds", "combined", "how many rows", "number of rows",
 }
 _ACTIONS = {"aggregate", "rows", "top", "chart", "compare"}
 _AGGREGATES = {"sum", "mean", "median", "min", "max", "count"}
@@ -48,6 +51,28 @@ _TABULAR_PATTERN = re.compile(
 
 def is_tabular_question(question: str) -> bool:
     return bool(_TABULAR_PATTERN.search(question.lower()))
+
+
+def _phrase_in(phrase: str, text: str) -> bool:
+    return len(phrase) >= 3 and re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text) is not None
+
+
+def names_table_cell(question: str, tables: list[dict]) -> bool:
+    """A lookup with no aggregate word ("What was Pier Street's revenue in 2026-05?") still belongs
+    to the table when it names one of its columns and one of its row values. If the planner then
+    can't answer, the question falls back to the text route, so a false match costs one call."""
+    q = question.lower()
+    for table in tables:
+        columns = [re.sub(r"\s*\(.*?\)", "", str(column)).replace("_", " ").strip().lower() for column in table.get("column_headers") or []]
+        if not any(_phrase_in(column, q) for column in columns):
+            continue
+        for row in table.get("row_data") or []:
+            for value in row.values():
+                text = str(value or "").strip().lower()
+                # Labels and dates identify a row; bare numbers would match too much.
+                if text and not _NUMBER_NOISE.sub("", text).replace(".", "").isdigit() and _phrase_in(text, q):
+                    return True
+    return False
 
 
 def _sample_values(table: dict, per_column: int = 5) -> dict[str, list[str]]:

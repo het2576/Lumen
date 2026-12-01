@@ -21,14 +21,14 @@ fixtures into that account and every case creates a conversation there, so it ne
 real user's library or stats.
 
 On the free Gemini tier, add `--delay 4` to stay under the per-minute request limit. A full run
-is roughly 43 cases × (1-3 model calls + 1 judge call). Use `--no-judge` or `--category` for
+is roughly 66 cases × (1-3 model calls + 1 judge call). Use `--no-judge` or `--category` for
 quick, cheap iterations.
 
 ## How a run works
 
 ```mermaid
 flowchart TD
-    A["golden.jsonl<br/>43 labelled cases"] --> V["validate<br/>(dataset.py)"]
+    A["golden.jsonl<br/>66 labelled cases"] --> V["validate<br/>(dataset.py)"]
     V --> F["ensure fixtures ingested<br/>(sources.py)<br/>real ingest_document()"]
     F --> S["install spies<br/>(spies.py)"]
     S --> L{"for each case"}
@@ -193,7 +193,7 @@ individual failures tell you *what*.
    `--save-baseline` again.
 5. Every bug a user reports becomes a new case, so it can't silently come back.
 
-LLM output varies between runs. A 1-case flip (≈2 points on 43 cases) can be noise, so re-run
+LLM output varies between runs. A 1-case flip (≈1.5 points on 66 cases) can be noise, so re-run
 before trusting small deltas, and grow the dataset to tighten the signal.
 
 **CI:** `python -m evals.run_eval --user-email "$EVAL_USER_EMAIL" --no-judge --fail-on-regression`

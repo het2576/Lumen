@@ -150,7 +150,9 @@ def extract_spreadsheet_tables(file_path: str) -> list[dict]:
     path = Path(file_path)
     if path.suffix.lower() == ".csv":
         # dtype=object preserves messy, mixed columns instead of silently coercing them.
-        frames = {path.stem: pd.read_csv(file_path, dtype=object, keep_default_na=True)}
+        # A CSV holds one table. Its file name is the worker's temporary copy ("<document id>.csv"),
+        # which readers would otherwise see as the table's name, so give it a plain one.
+        frames = {"Table": pd.read_csv(file_path, dtype=object, keep_default_na=True)}
     else:
         frames = pd.read_excel(file_path, sheet_name=None, dtype=object)
     tables = []
